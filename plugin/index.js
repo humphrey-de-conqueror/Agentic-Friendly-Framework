@@ -18,6 +18,7 @@ import { homedir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import { validateDomains } from './validate-domains.js'
+import { checkBoundaries } from './check-boundaries.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const DEFAULT_PLANTUML_JAR = join(homedir(), '.local', 'share', 'agentic-friendly', 'plantuml.jar')
@@ -106,6 +107,12 @@ export function apply(ctx) {
         type: 'string',
         description: 'Project root directory to scan. Default: the workspace working directory.',
       },
+      fix: {
+        type: 'boolean',
+        description:
+          'If true, unfold a legacy `app/` wrapper into the canonical domain-root layout '
+          + '(moves app/{api,entities,...} -> ./, rewrites `from app.` imports) before validating.',
+      },
     },
     output: {
       schema: { type: 'string' },
@@ -116,7 +123,32 @@ export function apply(ctx) {
         ? process.cwd()
         : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
       const root = args.path && String(args.path).trim() ? resolve(args.path) : cwd
-      return validateDomains(root)
+      return validateDomains(root, { fix: args.fix === true })
+    },
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'check-boundaries',
+    description:
+      'Enforce the doctrine boundary rule by reading ACTUAL source imports (not just metadata): cross-domain '
+      + 'communication must go through the target domain\'s api/ only. Fails if a domain imports another '
+      + 'domain\'s entities/, repositories/, infrastructure/, or main. Python + TS/JS; returns violations.',
+    parameters: {
+      path: {
+        type: 'string',
+        description: 'Project root directory to scan. Default: the workspace working directory.',
+      },
+    },
+    output: {
+      schema: { type: 'string' },
+      render: (_args, value) => [{ type: 'text', text: String(value) }],
+    },
+    async execute(args, exec) {
+      const cwd = exec.agent === undefined
+        ? process.cwd()
+        : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+      const root = args.path && String(args.path).trim() ? resolve(args.path) : cwd
+      return checkBoundaries(root)
     },
   }))
 }

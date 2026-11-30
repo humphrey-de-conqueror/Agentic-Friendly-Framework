@@ -1,6 +1,6 @@
 {
   "name": "@agentic-friendly/framework",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -8,7 +8,7 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "validate-domains.js", "cordis.patch.yml", "locale/*.json", "icon.svg"],
+  "files": ["index.js", "validate-domains.js", "check-boundaries.js", "cordis.patch.yml", "locale/*.json", "icon.svg"],
   "peerDependencies": {
     "@deepseek-ai/dsh-tools": "*"
   },

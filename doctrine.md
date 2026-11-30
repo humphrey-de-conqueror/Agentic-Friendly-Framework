@@ -192,3 +192,13 @@ When a solution "doesn't work out", respond with an **escalation ladder keyed on
 6. **Use the tools as instruments:** `render-diagram` draws the *found* architecture as an onboarding aid — confirm the reconstructed map with the human before trusting it. `validate-domains` measures distance from the doctrine, turning a vague "this is messy" into a concrete PASS/WARN/FAIL target list, so even on a super-bad codebase we make *measurable* progress.
 
 7. **Load the skill JIT, don't preach it.** This doctrine is loaded on demand per software task (cheap), not resident in memory all the time — and it is a durable git file, so it is never "forgotten" even after context is compressed. Applying it *invisibly* means behaving well in their language, not skipping the doctrine.
+
+---
+
+## 16. Deployment & Packaging (Run Recipe vs. Composition Root)
+
+1. **Every package carries its own run recipe.** A domain package ships what is needed to *run it on its own*: its `Dockerfile`, its `compose.yml` (or equivalent), and a short `README.md` stating what it owns, exposes, depends on, and how to run/test. The run recipe lives *with the code*, never only in a top-level `deploy/`.
+2. **The composition root is separate and legitimate.** Wiring all packages together (gateway, shared data tier, full-system ports and ordering) belongs in a `deploy/` composition root — one layer per environment. It is *glue*, not a domain.
+3. **Self-contained ≠ deployable with zero siblings.** A package that declares a dependency (`metadata.json` → `dependencies`) genuinely needs that dependency present. "Self-contained" means *coherent and liftable*, not *dependency-free*. Respect the dependency graph when packaging a dev run.
+4. **Dev and production run recipes may differ.** The dev recipe bundles local infrastructure (a throwaway Postgres/Redis) so a newcomer can `up` one service in one command; the production recipe points at the shared data tier. They are allowed to differ — they are not duplication.
+5. **The run recipe is part of the package's contract.** A package whose only runnable definition lives in the composition root is a packaging smell: it is not self-describing. Keep the recipe next to the code it runs.

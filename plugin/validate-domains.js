@@ -5,24 +5,50 @@
  *   1. Every domain package has a valid `metadata.json`.
  *   2. Required metadata fields: name, version, deployment.mode (local|network),
  *      exports ({ commands, queries, events }), dependencies (optional).
- *   3. Standard directory shape: `api/` required (the only cross-boundary
- *      surface); `entities/`, `repositories/`, `infrastructure/`, `tests/`
- *      recommended.
+ *   3. Standard directory shape at the domain ROOT: `api/` required (the only
+ *      cross-boundary surface); `entities/`, `repositories/`, `infrastructure/`,
+ *      `tests/` recommended. No `app/` wrapper.
  *   4. Declared cross-domain dependencies resolve to real domains.
+ *
+ * Pass `{ fix: true }` to unfold a legacy `app/` wrapper into the canonical
+ * root layout (moves app/{api,entities,...} -> ./, rewrites `from app.` imports).
  */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+  renameSync,
+  rmSync,
+} from 'node:fs'
 import { basename, join } from 'node:path'
 
 const DEPLOYMENT_MODES = ['local', 'network']
 const SHAPE_DIRS = ['api', 'entities', 'repositories', 'infrastructure', 'tests']
-const EXCLUDED_DIRS = new Set(['node_modules', '.git', 'dist', 'build'])
+const FIX_MOVE = ['api', 'entities', 'repositories', 'infrastructure', 'tests', 'main.py', 'conftest.py', 'metadata.json']
+const EXCLUDED_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '__pycache__', '.venv', 'venv'])
 
-export function validateDomains(root) {
+export function validateDomains(root, opts = {}) {
+  const fixActions = []
   const domainDirs = discoverDomains(root)
+
+  if (opts.fix) {
+    for (const dir of domainDirs) {
+      const actions = fixAppWrapper(dir)
+      for (const a of actions) fixActions.push(`${basename(dir)}: ${a}`)
+    }
+  }
+
   const out = []
   out.push('validate-domains report')
   out.push(`root: ${root}`)
   out.push(`domains found: ${domainDirs.length}`)
+  if (fixActions.length > 0) {
+    out.push('')
+    out.push('fix actions:')
+    for (const a of fixActions) out.push(`  · ${a}`)
+  }
   out.push('')
 
   if (domainDirs.length === 0) {
@@ -141,12 +167,31 @@ function validateMetadata(meta, res) {
 function validateShape(dir, res) {
   for (const d of SHAPE_DIRS) {
     const p = join(dir, d)
+    const legacy = join(dir, 'app', d)
     if (d === 'api') {
       if (!existsSync(p)) {
-        res.issues.push({ level: 'error', msg: 'missing required api/ directory (the only cross-boundary surface)' })
+        if (existsSync(legacy)) {
+          res.issues.push({
+            level: 'error',
+            msg: 'missing api/ at the domain root — found app/api/ instead. Canonical layout is '
+              + '`<domain>/{api,entities,repositories,infrastructure,tests}/` with NO app/ wrapper. '
+              + 'Re-run with --fix to unfold it.',
+          })
+        } else {
+          res.issues.push({
+            level: 'error',
+            msg: 'missing required api/ at the domain root (the only cross-boundary surface). '
+              + 'Canonical layout: `<domain>/{api,entities,repositories,infrastructure,tests}/metadata.json` '
+              + '— no app/ wrapper.',
+          })
+        }
       }
     } else if (!existsSync(p)) {
-      res.issues.push({ level: 'warn', msg: `missing recommended ${d}/ directory` })
+      if (existsSync(legacy)) {
+        res.issues.push({ level: 'warn', msg: `missing ${d}/ at the domain root — found app/${d}/ instead (run --fix to unfold)` })
+      } else {
+        res.issues.push({ level: 'warn', msg: `missing recommended ${d}/ directory` })
+      }
     }
   }
 }
@@ -162,6 +207,74 @@ function extractDependencyNames(deps) {
     names.push(...Object.keys(deps))
   }
   return names
+}
+
+/**
+ * Unfold a legacy `app/` wrapper into the canonical root layout.
+ * Moves any of FIX_MOVE found under `<dir>/app/` up to `<dir>/`, rewrites
+ * `from app.` / `import app.` prefixes, and removes the now-empty app/ dir.
+ * Returns a list of human-readable actions.
+ */
+function fixAppWrapper(dir) {
+  const appDir = join(dir, 'app')
+  const actions = []
+  if (!existsSync(appDir) || !statSync(appDir).isDirectory()) return actions
+
+  for (const name of FIX_MOVE) {
+    const src = join(appDir, name)
+    const dst = join(dir, name)
+    if (!existsSync(src)) continue
+    if (existsSync(dst)) {
+      actions.push(`skip app/${name} (already present at root)`)
+      continue
+    }
+    renameSync(src, dst)
+    actions.push(`moved app/${name} -> ${name}`)
+  }
+
+  const rewritten = rewriteAppImports(dir)
+  if (rewritten > 0) actions.push(`rewrote ${rewritten} "from app." import(s)`)
+
+  const left = existsSync(appDir) ? readdirSync(appDir) : []
+  if (left.length === 0) {
+    rmSync(appDir, { recursive: true, force: true })
+    actions.push('removed empty app/')
+  } else {
+    actions.push(`left non-standard entries under app/: ${left.join(', ')}`)
+  }
+  return actions
+}
+
+function rewriteAppImports(dir) {
+  let count = 0
+  walkFiles(dir, (file) => {
+    if (!file.endsWith('.py')) return
+    const text = readFileSync(file, 'utf8')
+    const next = text.replace(/\b(from|import)\s+app\./g, '$1 ')
+    if (next !== text) {
+      writeFileSync(file, next)
+      count += 1
+    }
+  })
+  return count
+}
+
+function walkFiles(dir, visit) {
+  if (!existsSync(dir)) return
+  let entries
+  try {
+    entries = readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const e of entries) {
+    if (e.isDirectory()) {
+      if (EXCLUDED_DIRS.has(e.name)) continue
+      walkFiles(join(dir, e.name), visit)
+    } else if (e.isFile()) {
+      visit(join(dir, e.name))
+    }
+  }
 }
 
 function discoverDomains(root) {

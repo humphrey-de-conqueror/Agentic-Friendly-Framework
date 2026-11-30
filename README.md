@@ -35,7 +35,8 @@ A DSH **bundle** (`@agentic-friendly/framework`) that registers:
 | --- | --- | --- | --- |
 | Doctrine | `software-dev-expert` | skill | The doctrine, loaded on demand to make an agent the software-dev expert. |
 | Diagrams | `render-diagram` | tool | Renders DOT / PlantUML / Mermaid text to SVG or PNG (no image model). |
-| Boundaries | `validate-domains` | tool | Validates a project against the doctrine (metadata + directory shape + dependency resolution). |
+| Metadata | `validate-domains` | tool | Validates a project against the doctrine (metadata + directory shape + dependency resolution). `fix: true` unfolds a legacy `app/` wrapper into the canonical domain-root layout. |
+| Imports | `check-boundaries` | tool | Reads **actual source imports** and fails when a domain reaches into another domain's `entities/`, `repositories/`, `infrastructure/`, or `main` instead of its `api/`. |
 
 ### Diagram backends
 
