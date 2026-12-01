@@ -22,6 +22,10 @@ const EXCLUDED_DIRS = new Set([
 ])
 const SOURCE_EXT = new Set(['.py', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'])
 
+// MCP servers are adapters (§17): they live on top of a domain's api/ and get
+// the same rule — an adapter that imports a domain's internals is a violation.
+const ADAPTER_DIR_NAMES = ['mcp', 'mcp-server', 'mcp_server']
+
 export function checkBoundaries(root) {
   const domains = discoverDomains(root)
   const byName = new Map(domains.map((d) => [d.name, d.dir]))
@@ -33,12 +37,16 @@ export function checkBoundaries(root) {
   out.push(`domains: ${[...names].join(', ') || '(none)'}`)
   out.push('')
 
-  if (domains.length === 0) {
+  if (domains.length === 0 && adapterDirs.length === 0) {
     out.push('No domain packages found; nothing to check.')
     return out.join('\n')
   }
 
   const violations = []
+
+  const adapterDirs = ADAPTER_DIR_NAMES
+    .map((n) => join(root, n))
+    .filter((p) => existsSync(p) && statSync(p).isDirectory())
 
   for (const d of domains) {
     for (const file of collectSourceFiles(d.dir)) {
@@ -47,6 +55,22 @@ export function checkBoundaries(root) {
         if (v) violations.push({ domain: d.name, file: relPath(root, file), ...v })
       }
     }
+  }
+
+  // Adapters (MCP servers) may touch any domain's api/ but never its internals.
+  for (const dir of adapterDirs) {
+    const label = relPath(root, dir)
+    for (const file of collectSourceFiles(dir)) {
+      for (const spec of extractImports(file)) {
+        const v = classify({ spec, file, selfName: null, byName })
+        if (v) violations.push({ domain: `${label} (adapter)`, file: relPath(root, file), ...v })
+      }
+    }
+  }
+
+  if (adapterDirs.length > 0) {
+    out.push(`adapters: ${adapterDirs.map((d) => relPath(root, d)).join(', ')}`)
+    out.push('')
   }
 
   if (violations.length === 0) {
@@ -58,7 +82,7 @@ export function checkBoundaries(root) {
     }
   }
   out.push('')
-  out.push(`summary: ${domains.length} domain(s), ${violations.length} boundary violation(s)`)
+  out.push(`summary: ${domains.length} domain(s), ${adapterDirs.length} adapter(s), ${violations.length} boundary violation(s)`)
   return out.join('\n')
 }
 

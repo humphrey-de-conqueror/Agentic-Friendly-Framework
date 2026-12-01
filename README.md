@@ -33,10 +33,10 @@ A DSH **bundle** (`@agentic-friendly/framework`) that registers:
 
 | Artifact | Name | Kind | What it does |
 | --- | --- | --- | --- |
-| Doctrine | `software-dev-expert` | skill | The doctrine, loaded on demand to make an agent the software-dev expert. |
+| Doctrine | `software-dev-expert` | skill | The doctrine, loaded on demand to make an agent the software-dev expert (incl. deployment packaging and MCP exposure — ask first, then adapter-on-`api/`). |
 | Diagrams | `render-diagram` | tool | Renders DOT / PlantUML / Mermaid text to SVG or PNG (no image model). |
 | Metadata | `validate-domains` | tool | Validates a project against the doctrine (metadata + directory shape + dependency resolution). `fix: true` unfolds a legacy `app/` wrapper into the canonical domain-root layout. |
-| Imports | `check-boundaries` | tool | Reads **actual source imports** and fails when a domain reaches into another domain's `entities/`, `repositories/`, `infrastructure/`, or `main` instead of its `api/`. |
+| Imports | `check-boundaries` | tool | Reads **actual source imports** and fails when a domain reaches into another domain's `entities/`, `repositories/`, `infrastructure/`, or `main` instead of its `api/`. Also guards `mcp/` (or `mcp-server/`) adapter dirs: they may touch `api/` only. |
 
 ### Diagram backends
 

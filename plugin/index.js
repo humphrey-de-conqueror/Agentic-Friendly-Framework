@@ -40,9 +40,9 @@ export function apply(ctx) {
   ctx.skills.register({
     name: 'software-dev-expert',
     description:
-      'Software-development architecture doctrine: DDD-by-domain, metadata-driven discoverability, boundary and versioning rules, toolchain policy, testing and persistence strategy for agentic + human-friendly systems.',
+      'Software-development architecture doctrine: DDD-by-domain, metadata-driven discoverability, boundary and versioning rules, deployment packaging, MCP (Model Context Protocol) exposure, toolchain policy, testing and persistence strategy for agentic + human-friendly systems.',
     whenToUse:
-      'Use when designing, building, reviewing, or refactoring software the agentic-friendly way: domain boundaries, function versioning, metadata/discoverability, toolchain selection, third-party integration, testing, persistence, or failure-escalation decisions.',
+      'Use when designing, building, reviewing, or refactoring software the agentic-friendly way: domain boundaries, function versioning, metadata/discoverability, deployment/packaging, exposing an app as an MCP server (ask first, then adapter-on-api), toolchain selection, third-party integration, testing, persistence, or failure-escalation decisions.',
     source: 'bundled',
     content,
   })

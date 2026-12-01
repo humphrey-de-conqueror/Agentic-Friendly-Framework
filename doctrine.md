@@ -202,3 +202,43 @@ When a solution "doesn't work out", respond with an **escalation ladder keyed on
 3. **Self-contained ≠ deployable with zero siblings.** A package that declares a dependency (`metadata.json` → `dependencies`) genuinely needs that dependency present. "Self-contained" means *coherent and liftable*, not *dependency-free*. Respect the dependency graph when packaging a dev run.
 4. **Dev and production run recipes may differ.** The dev recipe bundles local infrastructure (a throwaway Postgres/Redis) so a newcomer can `up` one service in one command; the production recipe points at the shared data tier. They are allowed to differ — they are not duplication.
 5. **The run recipe is part of the package's contract.** A package whose only runnable definition lives in the composition root is a packaging smell: it is not self-describing. Keep the recipe next to the code it runs.
+
+---
+
+## 17. MCP (Model Context Protocol) — Ask First, Then Expose
+
+An MCP server is how an app becomes *operable by an agent*: a small adapter that exposes the app's capabilities as **tools** (actions), **resources** (read-only data), and **prompts** (templates) over JSON-RPC (stdio or HTTP/SSE).
+
+### 17.1 Ask before you build
+
+At the start of any build or adoption, ask the human one question: **"Does anything need to operate this app — an AI agent, a chatbot, a workflow tool — or is a human UI enough?"**
+
+- **No** → do not build an MCP server. It is a speculative adapter with its own auth, versioning, and test burden.
+- **Yes** → build an MCP server, and follow the rules below.
+
+Never ship an MCP server "just in case".
+
+### 17.2 It is an adapter, not a domain
+
+The MCP server sits **on top of a domain's `api/`**, exactly like `infrastructure/`. It must never import `entities/`, `repositories/`, or `infrastructure/` — the same boundary law (§2) applies. No business logic lives in the MCP layer: it validates input, calls the `api/` command or query, and returns structured output.
+
+### 17.3 Organize by bounded context
+
+Mirror the domain map; do not build a monolith:
+- **One MCP server per bounded context** when the export surface is large or separately deployable.
+- **A thin aggregator** that fans out to per-domain servers when a single agent needs one connection.
+- Each tool declares which `metadata.json` command/query it wraps — the same self-description discipline as domains.
+
+### 17.4 How to build it
+
+1. **Inventory** the public capabilities from `metadata.json` (commands/queries/events). These are the only things you may expose.
+2. **Map**: command → tool; query → tool (or resource if read-only and cacheable); event → notification/subscription.
+3. **Derive schemas from the `api/` DTOs** (strong typing → JSON Schema). Never hand-write schemas that drift from the API.
+4. **Thin adapter**: validate → call `api/` → return structured content. Errors become MCP error results, not stack traces.
+5. **Transport**: `stdio` for local/single-agent, `HTTP/SSE` for shared/remote. Pick one; don't expose both by default.
+6. **Auth**: token-based if reachable beyond localhost; never trust the network.
+7. **Test the contract**: every tool maps to a real exported command/query and round-trips (§11).
+
+### 17.5 Keep it discoverable
+
+Give the MCP server its own short `README.md` (what it exposes, transport, auth, how to run). An MCP client (a DSH agent or any other) should be able to connect by reading that file alone. With several domains, the MCP README is the map of which domain each tool belongs to.
