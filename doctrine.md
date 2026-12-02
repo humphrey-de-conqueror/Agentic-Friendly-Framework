@@ -267,3 +267,27 @@ Why:
 - CI runners that spawn containers: run the runner on the host/VM. If a managed platform forces Docker-in-Docker, document the exact privileges and accept the loss of isolation — do not claim it is isolated.
 
 **Not an exception to §16.** Self-contained and deployable still hold; only the *execution substrate* changes. The composition root may still be a repo with a compose file — but the infrastructure manager itself is lifted out of it.
+
+---
+
+## 19. Seed Data — It Must Run Before You Configure It
+
+Any program that takes input to start — env vars, a config file, credentials, an initially-populated database — **ships a seed of that input**, so a fresh clone starts without crashing and without editing anything first.
+
+Concretely:
+
+- **Env-expecting programs** ship an `.env.example` (and, for dev, a working `.env`) with sane, non-secret defaults. The app must boot on them unchanged.
+- **Config-file programs** ship `config.example.*` with valid defaults, and the run recipe points at it.
+- **Database-backed programs** ship schema + seed rows (a `seed.sql` or fixtures) whenever the app assumes rows exist; an empty table that makes a startup query crash is a seed bug.
+- **Credential-expecting programs** ship dev-only placeholders that are obviously not production secrets.
+
+The **README must say so plainly**: "a seed `.env` is provided; the app boots as-is; copy/edit it with real values once you're in." A newcomer should understand, in one line, that seed values exist and are meant to be replaced.
+
+Rules of thumb:
+
+- First run is **clone → up → it works**. Never "read the config wall, then run".
+- Seeds are **dev-only and safe**: no real secrets; production requires an explicit override.
+- If `.env` is gitignored, ship `.env.example` and have the run recipe copy it to `.env`; never leave a fresh clone missing a file the program needs.
+- The seed is part of the run-recipe contract (§16), tested by the same "does it start on a clean checkout?" check.
+
+This is why `.env.example` is not optional decoration — it is the file that makes "easy to develop" true.
