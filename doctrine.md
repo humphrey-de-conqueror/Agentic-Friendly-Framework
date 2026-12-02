@@ -242,3 +242,28 @@ Mirror the domain map; do not build a monolith:
 ### 17.5 Keep it discoverable
 
 Give the MCP server its own short `README.md` (what it exposes, transport, auth, how to run). An MCP client (a DSH agent or any other) should be able to connect by reading that file alone. With several domains, the MCP README is the map of which domain each tool belongs to.
+
+---
+
+## 18. Where the Tool Runs — Bare Metal for Infrastructure Managers
+
+Containers are the default for application deployment: consistent across environments, easy to roll back, easy to isolate. Strongly prefer them for ordinary services.
+
+But the rule inverts for a program whose job is to **run or manage containers and virtual machines** — an orchestrator, a hypervisor, a provisioning agent, a CI runner, a backup agent that must see host namespaces, a metrics collector that reads host cgroups.
+
+**Such a tool runs on bare metal (a host you own), not inside another container or VM.**
+
+Why:
+
+1. **No nesting.** Docker-in-Docker, KVM-in-VM, and container-in-container are fragile, slow, and poorly supported. The deeper the nesting, the more layer-specific bugs you inherit.
+2. **No isolation holes.** To *manage* other containers/VMs, a containerized tool typically needs `--privileged`, a mounted `/var/run/docker.sock` (or container-runtime socket), host PID/network/mount namespaces, or device access. Every one of those punches a hole through the very isolation the container was supposed to provide — you end up with a root-adjacent escape hatch dressed as a sandbox.
+3. **Correct accounting and behaviour.** Nested layers distort CPU/memory/IO accounting and make host-level operations (mounts, netlink, cgroup reads, `stat`) behave inconsistently. A tool that manages hosts needs the host's real view.
+
+**How to apply it:**
+
+- Decide the substrate from the tool's job, not from habit. "Does this tool *operate* containers/VMs?" → yes ⇒ bare-metal run recipe; no ⇒ container (the default).
+- The run recipe (§16) still travels with the package — but for an infrastructure manager it is a systemd unit / binary install / host script, not a `Dockerfile`.
+- "Bare metal" is satisfied by a dedicated host VM *you control*; it just must not be a container, and must not be a nested hypervisor when the tool itself is the hypervisor.
+- CI runners that spawn containers: run the runner on the host/VM. If a managed platform forces Docker-in-Docker, document the exact privileges and accept the loss of isolation — do not claim it is isolated.
+
+**Not an exception to §16.** Self-contained and deployable still hold; only the *execution substrate* changes. The composition root may still be a repo with a compose file — but the infrastructure manager itself is lifted out of it.
