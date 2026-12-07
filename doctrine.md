@@ -166,6 +166,13 @@ When a solution "doesn't work out", respond with an **escalation ladder keyed on
 
 > **The doctrine is not optional on existing code.** The whole purpose is to make complex software easy to maintain and easy to develop. So even when the original project is "super bad", once we step in and continue developing it, we apply these professional philosophies — progressively, never big-bang.
 
+**Continue vs. reconstruct — ask which one before touching anything.** Being handed an existing project has two different intents, and they lead to opposite decisions:
+
+- **Continue** — keep the project alive and extend it. Respect the existing structure; use the brownfield playbook below (reconstruct the map, strangler-fig, minimal conforming changes). The original layout is a constraint you preserve.
+- **Reconstruct** — a *thorough rebuild* of the project with this framework. Here you do **not** preserve the original structure: you preserve **only the functionality and features** (observable behaviour, API contracts, user-visible outcomes, data semantics), and rebuild the codebase into domains, `metadata.json`, `api/` boundaries, tests, and docs from scratch.
+
+Because reconstruct throws away the old structure, it requires **explicit confirmation**: ask the human, in words, "Do you want me to *continue* this project, or to *reconstruct* it — rebuild the structure with this framework, keeping only the functionality and features?" Never silently reframe a "continue" request as a "reconstruct" (nor the reverse). When reconstructing: capture the existing behaviour as a spec first (tests/contracts derived from the old app), keep the same external endpoints so UI/integrations don't break, migrate data if needed, then build the new structure. The old code is a *requirements source*, not a template.
+
 1. **Reconstruct the map first.** A brownfield project rarely ships `metadata.json`. Before writing code, rebuild the map from what already exists, in authority order: `README` → architecture docs / ADRs → `AGENTS.md` / `CONTRIBUTING.md` / `CODEOWNERS` → package manifests / build config → CI workflows → git history → test layout. The reconstructed map is a *hypothesis*: confirm or correct it with the human before trusting it.
 
 2. **The decision gate sets *pace*, not *whether*.** We always apply the doctrine; the codebase's state only changes how fast and how intensely:
