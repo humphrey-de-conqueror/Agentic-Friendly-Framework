@@ -40,9 +40,9 @@ export function apply(ctx) {
   ctx.skills.register({
     name: 'software-dev-expert',
     description:
-      'Software-development architecture doctrine: DDD-by-domain, metadata-driven discoverability, boundary and versioning rules, deployment packaging (containers by default; bare metal for anything that manages containers/VMs; seed data so it boots on a fresh clone), MCP (Model Context Protocol) exposure, toolchain policy, testing and persistence strategy for agentic + human-friendly systems.',
+      'Software-development architecture doctrine: DDD-by-domain, metadata-driven discoverability, boundary and versioning rules, backend-first/UI-agnostic scope, deployment packaging (containers by default; bare metal for anything that manages containers/VMs; seed data so it boots on a fresh clone), on-demand wiki + MCP exposure, one README + one product backlog, toolchain policy, fast-local/CI testing, and persistence strategy for agentic + human-friendly systems.',
     whenToUse:
-      'Use when designing, building, reviewing, or refactoring software the agentic-friendly way: domain boundaries, function versioning, metadata/discoverability, deployment/packaging (incl. bare metal for infrastructure managers and seed data for a zero-config first run), exposing an app as an MCP server (ask first, then adapter-on-api), toolchain selection, third-party integration, testing, persistence, or failure-escalation decisions.',
+      'Use when designing, building, reviewing, or refactoring software the agentic-friendly way: domain boundaries, function versioning, metadata/discoverability, backend vs UI scope (UI is a consumer), deployment/packaging (incl. bare metal for infrastructure managers and seed data for a zero-config first run), documentation (one README + one backlog) and on-demand wiki/MCP, toolchain selection, third-party integration, fast-local test loop vs CI, persistence, or failure-escalation decisions.',
     source: 'bundled',
     content,
   })

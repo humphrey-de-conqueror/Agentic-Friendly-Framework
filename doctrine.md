@@ -12,6 +12,7 @@
 - **Domain-Driven Design (DDD) by package, not by layer.** Group code by business domain (`cart`, `order`, `vendor`), never by technical layer (a global `repositories/` or `controllers/` folder).
 - **Metadata is the map.** Every domain carries a `metadata.json` that declares what it *is*, what it *exposes*, and what it *depends on*. The agent reads the map before reading any source code.
 - **Self-contained packages.** A domain owns its entities, repositories, API surface, infrastructure, and metadata. You can lift a domain folder into another repo and it stays coherent.
+- **Backend-first, UI-agnostic.** The governed unit is the backend: strongly isolated domains behind a clean API endpoint (fetch or stream). The UI/frontend — web, mobile, CLI, another agent — is *unconstrained*, merely one consumer of that endpoint. Never let UI concerns leak into a domain, and never let the doctrine dictate the UI. (§20)
 
 ---
 
@@ -119,7 +120,8 @@ domains/<name>/
 2. **Co-locate tests** in `domains/<name>/tests/`, never a global `/tests`.
 3. **Contract tests are mandatory.** Every export in `metadata.json` must have a test asserting the real `api/` code matches the declared version and that consumer dependencies resolve.
 4. **Three layers of testing:** unit (domain logic) → contract (metadata ↔ code) → integration (cross-boundary via `api/`).
-5. **Escalation:** the subagent runs local tests after each change; the orchestrator re-runs before integrating; CI is the final gatekeeper (suite + types + lint + boundary checks).
+5. **Keep the fast loop fast.** Unit + contract tests are run locally by the author/agent — but batched, not on every save, and only the subset covering what changed. Testing must never become the bottleneck that stalls delivery.
+6. **The big wall belongs to CI.** Integration, E2E, the full suite, types, lint, and boundary checks are NOT run locally as a habit — they are delegated to CI. The agent runs the small targeted subset, commits, and lets CI be the final gatekeeper. Do not spend a turn running a long full suite by hand.
 
 ---
 
@@ -197,7 +199,7 @@ When a solution "doesn't work out", respond with an **escalation ladder keyed on
 
 ## 16. Deployment & Packaging (Run Recipe vs. Composition Root)
 
-1. **Every package carries its own run recipe.** A domain package ships what is needed to *run it on its own*: its `Dockerfile`, its `compose.yml` (or equivalent), and a short `README.md` stating what it owns, exposes, depends on, and how to run/test. The run recipe lives *with the code*, never only in a top-level `deploy/`.
+1. **Every package carries its own run recipe.** A domain package ships what is needed to *run it on its own*: its `Dockerfile`, its `compose.yml` (or equivalent). The run recipe lives *with the code*, never only in a top-level `deploy/`. Do not spawn a per-package `README.md` — the single project README is the map (§20), and the recipe's own comments carry the rest.
 2. **The composition root is separate and legitimate.** Wiring all packages together (gateway, shared data tier, full-system ports and ordering) belongs in a `deploy/` composition root — one layer per environment. It is *glue*, not a domain.
 3. **Self-contained ≠ deployable with zero siblings.** A package that declares a dependency (`metadata.json` → `dependencies`) genuinely needs that dependency present. "Self-contained" means *coherent and liftable*, not *dependency-free*. Respect the dependency graph when packaging a dev run.
 4. **Dev and production run recipes may differ.** The dev recipe bundles local infrastructure (a throwaway Postgres/Redis) so a newcomer can `up` one service in one command; the production recipe points at the shared data tier. They are allowed to differ — they are not duplication.
@@ -291,3 +293,27 @@ Rules of thumb:
 - The seed is part of the run-recipe contract (§16), tested by the same "does it start on a clean checkout?" check.
 
 This is why `.env.example` is not optional decoration — it is the file that makes "easy to develop" true.
+
+---
+
+## 20. Scope, Surfaces & Documentation
+
+**This doctrine governs the backend.** Its unit of concern is the strongly-isolated domain behind a clean API endpoint (HTTP/JSON, or streaming via SSE/WebSocket). The endpoint is the contract.
+
+**The UI is a consumer, not a governed layer.** Frontend/UI — web, mobile, CLI, another agent — is *unconstrained*: any framework, any design, any device. It talks to the endpoint to fetch or stream data. Never let UI concerns leak into a domain (§2), and never let the doctrine dictate the UI.
+
+**Artifacts are derived on demand.** The `metadata.json` map is the source of truth. Build these on top of it — *only when the human asks*, never speculatively:
+
+- **Human/LLM wiki** — a readable knowledge base generated from the metadata + docs (ask first).
+- **MCP server** — an agent-operable adapter over `api/` (§17) (ask first).
+
+**Documentation: one README.** The repo has ONE `README.md` — the front door: what it is, how to run it (including the seed, §19), how to run the fast test loop, and where the domains live. Do not scatter READMEs per package or per service. Package-level detail lives in `metadata.json` and the run recipe's comments.
+
+**One product backlog.** The repo has ONE backlog file (`BACKLOG.md`, or `docs/backlog.md`) that records:
+
+- **Hard goals** — non-negotiable outcomes.
+- **Soft goals** — desirable, trade-offable outcomes.
+- **Passing criteria** — how we know a goal is met (testable).
+- **Domain map** — which domain owns which goal/capability.
+
+The backlog is the planning single source of truth; no scattered TODO docs.
