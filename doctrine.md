@@ -372,3 +372,29 @@ An agentic-friendly app is **one app with several surfaces**, not three products
 **Surface parity is the test.** A capability should be reachable on every surface where it makes sense. If a command exists on the CLI but not the API, or an MCP tool has no matching export, that asymmetry is a bug, not a feature. Document any deliberate N/A (e.g., a destructive admin operation that is CLI-only).
 
 **Why it matters for agents.** The same registry lets an agent choose the cheapest surface: a shell `cli` for a quick query, the HTTP API for integration, MCP for tool-calling. The doctrine stays honest because all three are the same `api/`.
+
+**Not every project is a service.** A library / package / git submodule (§22) has no process entrypoint — its surface is its public API. The three-surface rule applies to the *service* and *tool* forms.
+
+---
+
+## 22. Project Form — Service, Tool, or Library (Ask First)
+
+Before designing anything, establish **what this project is**:
+
+> **Ask the human: is this project meant to be hosted (a service), run on demand (a tool), or consumed by other code (a library / package / git submodule)?**
+
+Never assume "service". The answer changes the *entry surface* — not the doctrine.
+
+**The doctrine still applies, in full, to every form.** Domains, `metadata.json`, api-only boundaries, append-only versioning, contract tests, seed data for its own dev environment, and the rest of this document are unchanged. Only the *surface* differs:
+
+| Form | What it exposes | How it is consumed |
+|---|---|---|
+| **Service** | HTTP API (+ CLI + MCP, §21) | deployed and called over the network |
+| **Tool** | CLI (and optionally a small API) | invoked by a human or script, usually locally |
+| **Library / package** | its **public API**: exported classes, functions, types, modules | imported in-process by another project; or vendored via a git submodule / package registry |
+
+**For a library, the public API is the boundary.** Everything a consumer may touch must be exported, typed, and documented under `api/`; everything else stays private and may change. Version the public surface append-only (§3); contract tests pin the exported signatures. There is no process entrypoint, no HTTP route, and no MCP adapter *inside the library* — a consumer that needs one wraps it, or exposes it from its own `api/`.
+
+**Distribution is part of the run recipe** (§16 generalized): how the package reaches its consumer — a registry, a pinned git submodule, or a vendored directory. That transport is a declared, versioned contract, and the consumer must be able to tell which version it got.
+
+**Metadata still describes it.** For a library / package, `deployment.mode` is `embedded` (consumed in-process) rather than `local` or `network`.

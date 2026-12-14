@@ -3,7 +3,9 @@
  *
  * Pure Node (no DSH imports) so it is unit-testable on its own. Validates:
  *   1. Every domain package has a valid `metadata.json`.
- *   2. Required metadata fields: name, version, deployment.mode (local|network),
+ *   2. Required metadata fields: name, version, deployment.mode
+ *      (local = local process, network = networked service, embedded = library/package
+ *      imported in-process; §22),
  *      exports ({ commands, queries, events }), dependencies (optional).
  *   3. Standard directory shape at the domain ROOT: `api/` required (the only
  *      cross-boundary surface); `entities/`, `repositories/`, `infrastructure/`,
@@ -24,7 +26,7 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 
-const DEPLOYMENT_MODES = ['local', 'network']
+const DEPLOYMENT_MODES = ['local', 'network', 'embedded']
 const SHAPE_DIRS = ['api', 'entities', 'repositories', 'infrastructure', 'tests']
 const FIX_MOVE = ['api', 'entities', 'repositories', 'infrastructure', 'tests', 'main.py', 'conftest.py', 'metadata.json']
 const EXCLUDED_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '__pycache__', '.venv', 'venv'])
