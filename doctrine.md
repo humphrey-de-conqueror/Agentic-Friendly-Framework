@@ -18,8 +18,10 @@
 
 ## 1. The Domain Package (Directory Shape)
 
+The shape *inside* a domain is canonical and framework-independent:
+
 ```
-domains/<name>/
+<domains-root>/<name>/
 ├── api/            # public contracts: DTOs, interfaces, commands/queries/events (the ONLY cross-boundary surface)
 ├── entities/       # domain logic and invariants (private)
 ├── repositories/   # persistence adapters (private; the anti-corruption layer to the database)
@@ -27,6 +29,17 @@ domains/<name>/
 ├── tests/          # unit + contract + integration tests (co-located)
 └── metadata.json   # the domain's self-description (name, version, framework, deployment, exports, dependencies)
 ```
+
+**The `<domains-root>` is chosen by the project's framework — never blindly at the repo root.** Put domains where the framework expects source:
+
+- `uv` / PEP 517 `src` layout → `src/<project_name>/`
+- Poetry / Hatch / setuptools (src layout) → `src/<package>/`
+- Flat package (no `src/`) → `<package>/`
+- Rails / Django → `app/domains/`
+- Next.js / Vite / Nest → `src/domains/`
+- No framework convention → `domains/`
+
+If the framework already owns a source root, domains live **inside it**; never plant `domains/` at the repo root beside `src/`. The validator discovers domains by walking for `metadata.json`, so any of these layouts passes — it is the *shape inside* each domain that must stay canonical.
 
 ---
 
@@ -309,10 +322,11 @@ This is why `.env.example` is not optional decoration — it is the file that ma
 
 **The UI is a consumer, not a governed layer.** Frontend/UI — web, mobile, CLI, another agent — is *unconstrained*: any framework, any design, any device. It talks to the endpoint to fetch or stream data. Never let UI concerns leak into a domain (§2), and never let the doctrine dictate the UI.
 
-**Artifacts are derived on demand.** The `metadata.json` map is the source of truth. Build these on top of it — *only when the human asks*, never speculatively:
+**Artifacts are derived on demand.** The `metadata.json` map is the source of truth. Build readable artifacts on top of it — *only when the human asks*, never speculatively:
 
 - **Human/LLM wiki** — a readable knowledge base generated from the metadata + docs (ask first).
-- **MCP server** — an agent-operable adapter over `api/` (§17) (ask first).
+
+The *runtime* surfaces (API, CLI, MCP) are a different matter — they are the app's own contracts, see §21.
 
 **Documentation: one README.** The repo has ONE `README.md` — the front door: what it is, how to run it (including the seed, §19), how to run the fast test loop, and where the domains live. Do not scatter READMEs per package or per service. Package-level detail lives in `metadata.json` and the run recipe's comments.
 
@@ -324,3 +338,26 @@ This is why `.env.example` is not optional decoration — it is the file that ma
 - **Domain map** — which domain owns which goal/capability.
 
 The backlog is the planning single source of truth; no scattered TODO docs.
+
+---
+
+## 21. One Entrypoint, Three Surfaces (API · CLI · MCP)
+
+An agentic-friendly app is **one app with several surfaces**, not three products. Whatever the framework calls its entrypoint (`app`, `main`, `cmd`, `cli`, `manage.py`), when it starts it should register *all* of:
+
+1. **API** — the clean HTTP endpoint (JSON; streaming via SSE/WebSocket where needed). The primary machine surface.
+2. **CLI** — every command/query as a subcommand, so a human or script can drive the app without a UI or an HTTP client.
+3. **MCP** — the agent-operable adapter (§17), only when the human asks (see §17.1).
+
+**One registry, three transports.** Commands and queries come from `metadata.json`. Each surface is a thin transport over the same `api/` layer — never re-implement the business action per surface. Validation, authorization, and error semantics are shared.
+
+**CLI is first-class, not an afterthought:**
+
+- Each command/query maps to a subcommand; `--help` is generated from the same schemas as the API/MCP.
+- Scriptable: stable exit codes (0 success, non-zero failure), machine-readable output (`--json`) available.
+- Reads the same config/seed (§19); no separate business logic.
+- Auth/tenancy (if any) is the same as the API — a CLI does not get a bypass.
+
+**Surface parity is the test.** A capability should be reachable on every surface where it makes sense. If a command exists on the CLI but not the API, or an MCP tool has no matching export, that asymmetry is a bug, not a feature. Document any deliberate N/A (e.g., a destructive admin operation that is CLI-only).
+
+**Why it matters for agents.** The same registry lets an agent choose the cheapest surface: a shell `cli` for a quick query, the HTTP API for integration, MCP for tool-calling. The doctrine stays honest because all three are the same `api/`.
