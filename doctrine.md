@@ -72,7 +72,7 @@ If the framework already owns a source root, domains live **inside it**; never p
 
 ## 5. Discoverability & Single Source of Truth
 
-1. **Read metadata first.** When given a task, do NOT grep the whole codebase. Read the relevant `metadata.json` to map intent → domain → capability.
+1. **Start from `AGENTS.md`, then read metadata first.** When given a task, read the repo-root `AGENTS.md` (§20) for the project map, then the relevant `metadata.json` to map intent → domain → capability. Do NOT grep the whole codebase.
 2. **Narrow context.** Once the domain is identified, read only files inside `domains/<name>/`.
 3. **Bounded context enforcement.** A business capability is owned by exactly ONE domain. If two domains overlap in responsibility, HALT and ask the human to resolve the conflict. Do not guess.
 4. **Ubiquitous language.** Naming must be 1:1. The command in `metadata.json`, the function in `api/`, and the user's words must match exactly. No silent translation ("remove" vs "delete" vs "destroy").
@@ -329,6 +329,17 @@ This is why `.env.example` is not optional decoration — it is the file that ma
 The *runtime* surfaces (API, CLI, MCP) are a different matter — they are the app's own contracts, see §21.
 
 **Documentation: one README.** The repo has ONE `README.md` — the front door: what it is, how to run it (including the seed, §19), how to run the fast test loop, and where the domains live. Do not scatter READMEs per package or per service. Package-level detail lives in `metadata.json` and the run recipe's comments.
+
+**AGENTS.md — the agent's map (repo root).** Every project keeps a root `AGENTS.md` telling a freshly-arrived agent how the project is **structured, organized, and works — and where to find things**. It is the agent's front door (the README is the human's). Keep it a *map*, not a manual; link out rather than duplicate. It should cover, briefly:
+
+- What the project is, its stack/framework, and therefore its domains root (§1).
+- The **domain map**: which domains exist, what each owns, and their dependency graph.
+- **Where things live**: domains root, `deploy/` composition root, tests, seed/env (§19), backlog, docs.
+- **How to run it** (seed first), how to run the fast test loop, and that the big wall is CI (§11).
+- The changing-code rules that matter: api-only boundaries (§2), append-only versioning (§3), metadata-first discoverability (§5), continue-vs-reconstruct (§15).
+- Where the doctrine lives (the skill) and that it is loaded per task, never preached.
+
+Trusted agent harnesses inject `AGENTS.md` into context automatically; even without that, it is the first file an agent should read. A stale `AGENTS.md` is a bug — update it whenever the structure changes.
 
 **One product backlog.** The repo has ONE backlog file (`BACKLOG.md`, or `docs/backlog.md`) that records:
 
