@@ -435,3 +435,21 @@ Never assume "service". The answer changes the *entry surface* — not the doctr
 7. **The proxy is infrastructure, not a domain.** Routing/TLS/timeouts live in the `deploy/` composition root (§16), configured per environment. The application stays stateless across instances (sessions/tokens externalized) so any replica can serve any request.
 8. **Health, timeouts, retries are the proxy's job.** Declare readiness/liveness endpoints (§21 API) and let the proxy manage retries/backoff. Avoid sticky sessions unless unavoidable; if you must, make them explicit and documented.
 9. **Testing.** Unit-test cache logic against a fake/in-memory cache; Redis/Nginx round-trips and failover are integration tests delegated to CI (§11).
+
+---
+
+## 25. Workflow Orchestration — Use an Engine When the Work Is a Process, Not a Task
+
+1. **Ask first, and pick the shape.** A *task* (one unit of work) is a queue job (§23). A *workflow* is a multi-step process with dependencies, branching, waits or human approval. Do not install a workflow engine speculatively — ask the human whether the project has multi-step, scheduled, or long-running processes. If the work is a single background job, §23 is the right tool and a workflow engine is overkill.
+2. **Use an established engine, never hand-roll the state machine.** A DAG runner / durable-execution engine owns ordering, retries, timers, run history, backfill, and resume. Never write your own `while` loop, cron runner, or step-tracking state machine.
+   - **Data / scheduled pipelines → Apache Airflow, Prefect, Dagster** (DAGs, schedules, backfills, lineage).
+   - **Durable business processes (waits, signals, human approval, long-lived state) → Temporal, Camunda/Zeebe, AWS Step Functions** (durable execution; a process survives restarts).
+   - **Low-code integration / glue → n8n** (connectors, webhooks, simple automation). Use it for integration flows, not as the core business logic.
+   - **Simple scheduled jobs →** the scheduler of the task framework (Celery beat, Quartz, APScheduler), per §23.
+   - A workflow engine is not a replacement for a task queue: the engine orchestrates steps, each step may enqueue a task, and the queue runs the work.
+3. **The orchestrator is infrastructure, not a domain.** Workflow definitions live in the deploy/orchestration layer (composition root §16 or its own `workflows/` package), not inside a domain. They call domains only through `api/` (HTTP/CLI/MCP §21) — never touch DB tables or another domain's internals (§2). Keep business rules in the domain; the workflow only expresses *when* and *in what order*.
+4. **Workflow run state belongs to the engine.** The engine owns run history/checkpoints; the domain database owns business state. Do not duplicate run state into business tables. If a workflow step needs business facts, it asks via the domain api.
+5. **Idempotent, at-least-once steps.** Engine retries can re-run a step; key on a business/run id and upsert. Do not assume exactly-once (§23). For DB writes, use the outbox pattern (§12.5) between the step and the domain.
+6. **Secrets and access.** Credentials live in the engine's secret store/env, never in workflow definitions. Engine access to a domain is least-privilege — the same auth as any other client. A workflow edit is a privileged change: restrict who can publish, and version definitions.
+7. **Testing.** Unit-test each step handler with the engine mocked/eager (fast, local); validate DAG definitions statically; full-run/retry tests go to CI (§11). Do not spin up Airflow/Temporal just to run unit tests.
+8. **Observability.** Use the engine's run UI/history/alerting; do not build a custom dashboard. Ensure failed runs surface to a DLQ or alert path.
