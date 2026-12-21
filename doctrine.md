@@ -421,3 +421,17 @@ Never assume "service". The answer changes the *entry surface* — not the doctr
 5. **Transactions and the outbox.** Never dual-write the DB and the broker in one request; the framework does not make them atomic. Write an outbox row in the same DB transaction and let a relay/CDC publish it after commit (§12). A task that must happen after a commit is enqueued by the relay, not inside the request.
 6. **Testing.** Unit-test the handler logic with the framework's eager/test mode (e.g. Celery `task_always_eager`, Spring test slices) — fast, local. Broker round-trips are integration tests, delegated to CI (§11). Never spin up RabbitMQ just to run the unit loop.
 7. **Observability.** Configure structured logs/metrics/task ids from the framework; retry and dead-letter visibility must exist. If you find yourself hand-writing a retry loop or connection manager, that is the signal to switch to the framework (matches §14's "change the solution class").
+
+---
+
+## 24. Caching & Load Balancing — Use the Established Infrastructure
+
+1. **A cache is a performance layer, never the source of truth.** The database is authoritative; a cache is a copy. Anything in Redis can vanish without losing data. Never store the only copy of business state in a cache (if the data is ephemeral by definition, say so).
+2. **Redis is for cache / counters / ephemeral state** (per §12.3: PostgreSQL is the default engine). Use it for TTL caches, rate counters, sessions/locks where appropriate — not as a general database replacement. Justify anything else per domain.
+3. **Cache-aside is the default pattern.** Read: cache → miss → DB → write cache with a TTL. Invalidate on write (delete the key) is the correctness path; TTL is only the safety net. Do not assume TTL-only freshness is fine for user-visible data.
+4. **Cache keys are a contract.** Namespace by domain + schema version + identity: `<domain>:<entity>:<id>:v1`, including every dimension of the response (tenant, locale, …). Changing the cached shape requires a version bump so old readers are never served a stale shape.
+5. **Cache data, not decisions.** Never cache secrets or per-user authorization results. Cache only what is safe to share across requests.
+6. **Do not hand-roll a cache or a balancer.** Use the framework/library client (redis-py, ioredis, Spring Data Redis, …) for connection pooling and retries; use a reverse proxy (nginx, Envoy, Traefik) for TLS, routing, and balancing instead of writing your own.
+7. **The proxy is infrastructure, not a domain.** Routing/TLS/timeouts live in the `deploy/` composition root (§16), configured per environment. The application stays stateless across instances (sessions/tokens externalized) so any replica can serve any request.
+8. **Health, timeouts, retries are the proxy's job.** Declare readiness/liveness endpoints (§21 API) and let the proxy manage retries/backoff. Avoid sticky sessions unless unavoidable; if you must, make them explicit and documented.
+9. **Testing.** Unit-test cache logic against a fake/in-memory cache; Redis/Nginx round-trips and failover are integration tests delegated to CI (§11).
