@@ -398,3 +398,26 @@ Never assume "service". The answer changes the *entry surface* — not the doctr
 **Distribution is part of the run recipe** (§16 generalized): how the package reaches its consumer — a registry, a pinned git submodule, or a vendored directory. That transport is a declared, versioned contract, and the consumer must be able to tell which version it got.
 
 **Metadata still describes it.** For a library / package, `deployment.mode` is `embedded` (consumed in-process) rather than `local` or `network`.
+
+---
+
+## 23. Async & Background Work — Use the Framework, Do Not Hand-Roll
+
+1. **Classify the work first.** "Async" is not one thing. Pick the shape before the tool:
+   - **In-request concurrency** (I/O overlap inside a request: `asyncio`, `async/await`, `CompletableFuture`, goroutines) → use the language/runtime and the web framework's concurrency; no queue.
+   - **Deferred background work** (respond now, work later) → a task-queue / worker framework (Celery, RQ, Dramatiq, BullMQ, Hangfire, Spring `@Async`/AMQP).
+   - **Scheduled / periodic** → the framework's scheduler (Celery beat, Quartz, APScheduler, node-cron).
+   - **Long-running batch** → a batch framework (Spring Batch, Airflow).
+   - **Cross-domain propagation** → domain events (§2, §12) through a broker (RabbitMQ, Kafka) + outbox (§12.5).
+2. **Never build the plumbing from zero.** Do NOT hand-roll a worker loop, broker client, retry/backoff, scheduler, or dead-letter handling. Use the ecosystem's standard, approved framework (Approved Catalog §6.3; research current APIs per §10). You write only business logic: the task handler. No raw `while True: consume()`, no custom retry state machines.
+   - Python: Celery, RQ, Dramatiq, arq (broker: RabbitMQ or Redis); APScheduler for cron.
+   - Java/Kotlin: Spring Batch (batch), Spring AMQP (RabbitMQ), Spring Kafka, Quartz (scheduling), `@Async` for simple in-process.
+   - Node/TS: BullMQ (Redis), agenda, node-cron.
+   - Go: asynq, NATS JetStream. .NET: Hangfire, MassTransit.
+   - **These are examples, not a mandate:** the point is that a framework owns the loop, retries, scheduling, and dead-letter plumbing.
+   - **RabbitMQ / Kafka are brokers, not worker frameworks.** The worker framework (Celery, Spring AMQP, BullMQ, …) is what you write handlers against; the broker is the infrastructure it runs on.
+3. **Where the handler lives.** The handler is domain logic in the owning domain (the domain whose command/event it handles, e.g. `entities/` or a `jobs.py` beside `api/`), wired at its edge as infrastructure; the worker process is a deployment artifact (its own run recipe / start command in the package, §16), not a new bounded context. A handler calls its own domain logic and reaches other domains only through their `api/` (§2).
+4. **Delivery semantics — assume at-least-once.** Most brokers deliver at least once; make handlers idempotent (dedupe on a business key, upsert where appropriate). Do not assume exactly-once. Retries with backoff and a dead-letter queue are framework features — configure them, do not code them.
+5. **Transactions and the outbox.** Never dual-write the DB and the broker in one request; the framework does not make them atomic. Write an outbox row in the same DB transaction and let a relay/CDC publish it after commit (§12). A task that must happen after a commit is enqueued by the relay, not inside the request.
+6. **Testing.** Unit-test the handler logic with the framework's eager/test mode (e.g. Celery `task_always_eager`, Spring test slices) — fast, local. Broker round-trips are integration tests, delegated to CI (§11). Never spin up RabbitMQ just to run the unit loop.
+7. **Observability.** Configure structured logs/metrics/task ids from the framework; retry and dead-letter visibility must exist. If you find yourself hand-writing a retry loop or connection manager, that is the signal to switch to the framework (matches §14's "change the solution class").
