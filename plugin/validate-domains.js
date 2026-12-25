@@ -27,7 +27,10 @@ import {
 import { basename, join } from 'node:path'
 
 const DEPLOYMENT_MODES = ['local', 'network', 'embedded']
-const SHAPE_DIRS = ['api', 'entities', 'repositories', 'infrastructure', 'tests']
+const REQUIRED_DIRS = ['api']
+const RECOMMENDED_DIRS = ['tests']
+const OPTIONAL_DIRS = ['entities', 'repositories', 'infrastructure']
+const SHAPE_DIRS = [...REQUIRED_DIRS, ...OPTIONAL_DIRS, ...RECOMMENDED_DIRS]
 const FIX_MOVE = ['api', 'entities', 'repositories', 'infrastructure', 'tests', 'main.py', 'conftest.py', 'metadata.json']
 const EXCLUDED_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '__pycache__', '.venv', 'venv'])
 
@@ -191,7 +194,7 @@ function validateShape(dir, res) {
     } else if (!existsSync(p)) {
       if (existsSync(legacy)) {
         res.issues.push({ level: 'warn', msg: `missing ${d}/ at the domain root — found app/${d}/ instead (run --fix to unfold)` })
-      } else {
+      } else if (RECOMMENDED_DIRS.includes(d)) {
         res.issues.push({ level: 'warn', msg: `missing recommended ${d}/ directory` })
       }
     }

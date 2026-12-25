@@ -22,13 +22,17 @@ The shape *inside* a domain is canonical and framework-independent:
 
 ```
 <domains-root>/<name>/
-├── api/            # public contracts: DTOs, interfaces, commands/queries/events (the ONLY cross-boundary surface)
-├── entities/       # domain logic and invariants (private)
-├── repositories/   # persistence adapters (private; the anti-corruption layer to the database)
-├── infrastructure/ # external adapters, SDKs, network transport (private)
-├── tests/          # unit + contract + integration tests (co-located)
-└── metadata.json   # the domain's self-description (name, version, framework, deployment, exports, dependencies)
+├── api/            # REQUIRED: public contracts, DTOs, interfaces, commands/queries/events (the ONLY cross-boundary surface)
+├── entities/       # optional: domain logic and invariants (private; omit when stateless)
+├── repositories/   # optional: persistence adapters (private; omit when the domain owns no DB/storage)
+├── infrastructure/ # optional: external adapters, SDKs, network transport (private)
+├── tests/          # recommended: unit + contract + integration tests (co-located)
+└── metadata.json   # REQUIRED: self-description (name, version, framework, deployment, exports: {commands, queries, events}, dependencies)
 ```
+
+Create optional subfolders (`entities/`, `repositories/`, `infrastructure/`) **only when the domain actually needs them** — do not commit empty scaffold directories.
+
+For `metadata.json`, `exports` is an object with optional string arrays `{ "commands": [], "queries": [], "events": [] }` (never a flat array), and `version` should be bumped whenever the domain's contract or behavior changes meaningfully. You may include an optional `constraints` array for non-obvious tuned invariants or guardrails an agent must not silently revert.
 
 **The `<domains-root>` is chosen by the project's framework — never blindly at the repo root.** Put domains where the framework expects source:
 
@@ -66,7 +70,8 @@ If the framework already owns a source root, domains live **inside it**; never p
 
 1. **Interface segregation.** Domains interact via interfaces, never concrete classes.
 2. **Adapters live in `infrastructure/`.** Whether a call is a local function or an HTTP/gRPC call is an *infrastructure* concern. Core business logic must be ignorant of how it is deployed.
-3. **Metadata-driven deployment.** The `deployment.mode` field (`local` vs `network`) dictates which adapter loads. You can migrate a package from monolith to microservice without rewriting business logic.
+3. **Metadata-driven deployment.** The `deployment.mode` field (`local` vs `network` vs `embedded`) dictates which adapter loads. You can migrate a package from monolith to microservice without rewriting business logic.
+4. **Optional dependencies per adapter.** When a domain supports multiple swappable `infrastructure/` adapters (e.g., a heavy local runtime vs. a lightweight remote client), declare each adapter's heavy dependencies in optional dependency groups/extras (e.g., `[project.optional-dependencies]` in Python) rather than forcing every consumer to install every backend.
 
 ---
 
@@ -131,10 +136,11 @@ If the framework already owns a source root, domains live **inside it**; never p
 
 1. **Test-first, per-change.** A command/query is incomplete until its test passes. Prefer TDD: failing test → minimal implementation → green → refactor.
 2. **Co-locate tests** in `domains/<name>/tests/`, never a global `/tests`.
-3. **Contract tests are mandatory.** Every export in `metadata.json` must have a test asserting the real `api/` code matches the declared version and that consumer dependencies resolve.
-4. **Three layers of testing:** unit (domain logic) → contract (metadata ↔ code) → integration (cross-boundary via `api/`).
+3. **Contract tests are mandatory — internal AND external.** Every export in `metadata.json` must have a test asserting the real `api/` code matches the declared version and that consumer dependencies resolve. When the project also exposes a transport surface (HTTP, WebSocket, CLI, MCP), add a lightweight surface contract test (e.g., `TestClient` / schema snapshot with dummy/mock adapters) so external consumers do not suffer silent response-shape drift.
+4. **Three layers of testing:** unit (domain logic) → contract (metadata ↔ `api/` ↔ external surface) → integration (cross-boundary via `api/`).
 5. **Keep the fast loop fast.** Unit + contract tests are run locally by the author/agent — but batched, not on every save, and only the subset covering what changed. Testing must never become the bottleneck that stalls delivery.
 6. **The big wall belongs to CI.** Integration, E2E, the full suite, types, lint, and boundary checks are NOT run locally as a habit — they are delegated to CI. The agent runs the small targeted subset, commits, and lets CI be the final gatekeeper. Do not spend a turn running a long full suite by hand.
+7. **Keep tests green on refactor.** When changing a class constructor or public signature, update its co-located unit/contract test in the same commit — stale tests break agent trust in the fast loop.
 
 ---
 
@@ -335,7 +341,8 @@ The *runtime* surfaces (API, CLI, MCP) are a different matter — they are the a
 - What the project is, its stack/framework, and therefore its domains root (§1).
 - The **domain map**: which domains exist, what each owns, and their dependency graph.
 - **Where things live**: domains root, `deploy/` composition root, tests, seed/env (§19), backlog, docs.
-- **How to run it** (seed first), how to run the fast test loop, and that the big wall is CI (§11).
+- **How to run it** (seed first), **runtime & ops notes** (default ports, required env vars, platform/hardware caveats, single-session limits, or locked/benchmarked configs that must not be reverted without re-measuring — put longer operational playbooks in an optional `RUNBOOK.md`), how to run the fast test loop, and that the big wall is CI (§11).
+- **Keep `scripts/` for CLI/ops tools only.** If the repo ships a reference UI, interactive test harness, or demo client, place it under `clients/` or `demo/` rather than mixing frontend code into `scripts/`.
 - The changing-code rules that matter: api-only boundaries (§2), append-only versioning (§3), metadata-first discoverability (§5), continue-vs-reconstruct (§15).
 - Where the doctrine lives (the skill) and that it is loaded per task, never preached.
 

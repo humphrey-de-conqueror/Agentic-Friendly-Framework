@@ -9,8 +9,8 @@ maintain them).
 
 | Path | Purpose |
 | --- | --- |
-| `doctrine.md` | The consolidated rulebook (14 sections) — the single canonical copy. |
-| `AGENTS.md` | The 28-rule "constitution"; auto-injected into agent context in this repo. |
+| `doctrine.md` | The consolidated rulebook (§0–§25) — the single canonical copy. |
+| `AGENTS.md` | The 29-rule "constitution"; auto-injected into agent context in this repo. |
 | `logbook.md` | Running decision record (Sessions 1–16). |
 | `plugin/` | The DSH plugin bundle that ships the doctrine as a skill + tooling. |
 

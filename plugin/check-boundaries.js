@@ -37,16 +37,16 @@ export function checkBoundaries(root) {
   out.push(`domains: ${[...names].join(', ') || '(none)'}`)
   out.push('')
 
+  const adapterDirs = ADAPTER_DIR_NAMES
+    .map((n) => join(root, n))
+    .filter((p) => existsSync(p) && statSync(p).isDirectory())
+
   if (domains.length === 0 && adapterDirs.length === 0) {
     out.push('No domain packages found; nothing to check.')
     return out.join('\n')
   }
 
   const violations = []
-
-  const adapterDirs = ADAPTER_DIR_NAMES
-    .map((n) => join(root, n))
-    .filter((p) => existsSync(p) && statSync(p).isDirectory())
 
   for (const d of domains) {
     for (const file of collectSourceFiles(d.dir)) {
@@ -96,8 +96,10 @@ function classify({ spec, file, selfName, byName }) {
 
   // Bare module specifiers: `analytics.repositories…` / `analytics/api/…`.
   let segs = spec.split(/[./\\]+/).filter(Boolean)
-  // Drop an orchestration/repo prefix: services/<d>, domains/<d>, src/<d>, lib/<d>.
-  if (['services', 'domains', 'src', 'lib'].includes(segs[0]) && byName.has(segs[1])) {
+  // Drop an orchestration/repo/package prefix:
+  //   - services/<d>, domains/<d>, src/<d>, lib/<d>
+  //   - src-layout packages: <project_pkg>.<domain>.<internal>
+  if (segs.length >= 2 && byName.has(segs[1]) && (['services', 'domains', 'src', 'lib'].includes(segs[0]) || !byName.has(segs[0]))) {
     segs = segs.slice(1)
   }
   const first = segs[0]

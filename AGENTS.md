@@ -98,7 +98,8 @@
 ## 23. Testing Discipline (When/Where/Who)
 - **Test-First, Per-Change**: A command/query is incomplete until its test passes. Prefer TDD: write the failing test, watch it fail, implement the minimal change, then refactor.
 - **Co-locate Tests**: Tests live inside the owning domain (e.g., `domains/cart/tests/`), not in a global `/tests` folder.
-- **Contract Tests are Mandatory**: For every export listed in a domain's `metadata.json`, add a contract test asserting the real `api/` function exists, matches the declared version, and that declared consumer dependencies still resolve.
+- **Contract Tests are Mandatory (Internal & External)**: For every export listed in a domain's `metadata.json`, add a contract test asserting the real `api/` function exists, matches the declared version, and that declared consumer dependencies still resolve. For services/tools with an external transport (HTTP, WebSocket, CLI, MCP), add a lightweight surface contract test using dummy/mocked adapters to catch schema drift.
+- **Update Tests With Refactors**: Never leave a domain's unit/contract test broken after changing a constructor or signature.
 - **Escalation**: Run the domain's local tests after every change. The Orchestrator re-runs tests before integrating. CI is the final gatekeeper (full suite + types + lint + boundary checks).
 
 ## 24. Subagent Lifecycle & Handoff
@@ -124,3 +125,9 @@
 - **Repository Pattern**: All SQL is contained in the domain's `repositories/` adapter. Raw SQL must not scatter across business logic.
 - **DB-as-API Option**: Complex or security-sensitive logic may be exposed as DB functions/views that the backend calls (documented in metadata), mirroring the domain `api/` concept.
 - **Engine-Agnostic Domain**: Domain entities/logic must never depend on a specific DB's behaviour; the repository adapter is the anti-corruption layer.
+
+## 29. Operational Hygiene & Minimal Scaffolding
+- **No Empty Boilerplate**: Only create `entities/`, `repositories/`, or `infrastructure/` inside a domain when that domain actually needs them. Omit empty placeholder folders.
+- **Runtime & Guardrails**: Document default ports, required env vars, platform/hardware caveats, and tuned/benchmarked invariants in `AGENTS.md` (or an optional `RUNBOOK.md`) so agents never rediscover them or silently regress them.
+- **Optional Adapter Dependencies**: Keep heavy dependencies for swappable `infrastructure/` adapters in optional dependency groups/extras rather than forcing every consumer to install every backend.
+- **Separate Reference Clients from Scripts**: Keep `scripts/` strictly for CLI/ops utilities; place demo UIs or reference clients in `clients/` or `demo/`.
